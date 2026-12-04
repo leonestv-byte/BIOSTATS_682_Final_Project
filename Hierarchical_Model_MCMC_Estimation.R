@@ -41,6 +41,7 @@ released_X <- cbind(1, z1)
 
 # 2) Define Log Likelihood, Log Prior, and Log Posterior
 
+#TODO: Implement Metropolis Hastings, Adaptive Metropolis Hastings, version.
 log_likelihood <- function(beta, mortality_X, released_X, released, died, ongoing) {
   mortality_intercept <- beta[1]
   K <- ncol(mortality_X)
@@ -160,7 +161,7 @@ p_recovered <- (1 - p_died) * p_released
 p_ongoing <- (1 - p_died) * (1 - p_released)
 
 
-pred_died <- ifelse(p_deceased >= 0.5, 1, 0)
+pred_died <- ifelse(p_deceased >= 0.2, 1, 0)
 accuracy_died <- mean(pred_died == died)
 
 pred_released <- ifelse(p_released[map_alive] >= 0.5, 1, 0)
