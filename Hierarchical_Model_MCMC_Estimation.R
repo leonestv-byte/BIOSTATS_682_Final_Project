@@ -97,7 +97,7 @@ acceptance_probability <- function(current_value, proposed_value, mortality_X, r
 
 # 4) MCMC Estimation
 
-run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd) {
+run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, thinning = 1, burnin=10000) {
   m <- ncol(mortality_X) + ncol(released_X)
   current_beta <- rep(0, m)
   samples <- list(current_beta)
@@ -107,6 +107,9 @@ run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, p
     alpha <- acceptance_probability(current_beta, proposed_beta, mortality_X, released_X, released, died, ongoing)
     current_beta <- if (log(runif(1)) < alpha) proposed_beta else current_beta
     samples[[i]] <- current_beta
+  }
+  if (thinning > 1) {
+    return(samples[seq(from = 10001, to = length(my_list), by = thinning)])
   }
   return(samples)
 }
