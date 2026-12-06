@@ -87,7 +87,7 @@ sample <- function(beta, proposal_sd) {
   return(proposal)
 }
 
-
+# Method 1: Difference in Log probabilities.
 acceptance_probability <- function(current_value, proposed_value, mortality_X, released_X, released, died, ongoing) {
   proposal_log_post <- log_posterior(proposed_value, mortality_X, released_X, released, died, ongoing)
   current_log_post <- log_posterior(current_value, mortality_X, released_X, released, died, ongoing)
@@ -97,7 +97,7 @@ acceptance_probability <- function(current_value, proposed_value, mortality_X, r
 
 # 4) MCMC Estimation
 
-run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, thinning = 1, burnin=10000) {
+run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd) {
   m <- ncol(mortality_X) + ncol(released_X)
   current_beta <- rep(0, m)
   samples <- list(current_beta)
@@ -108,12 +108,15 @@ run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, p
     current_beta <- if (log(runif(1)) < alpha) proposed_beta else current_beta
     samples[[i]] <- current_beta
   }
-  if (thinning > 1) {
-    return(samples[seq(from = 10001, to = length(my_list), by = thinning)])
-  }
   return(samples)
 }
 
+run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, burnin, thinning=1) {
+  samples <- run_mcmc(mortality_X, released_X, died, ongoing, 25000, 0.2)
+  burned_samples <- samples[burnin:length(samples)]
+  thinned_samples <- (burned_samples[seq(from = 1, to = length(burned_samples), by = thinning)])
+  return(thinned_samples)
+}
 
 posterior_samples <- run_mcmc(mortality_X, released_X, released, died, ongoing, 25000, 0.2)
 
