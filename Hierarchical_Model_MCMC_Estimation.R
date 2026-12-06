@@ -111,23 +111,28 @@ run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, p
   return(samples)
 }
 
-run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, burnin, thinning=1) {
-  samples <- run_mcmc(mortality_X, released_X, died, ongoing, 25000, 0.2)
+run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, burnin=15000, thinning=1) {
+  samples <- run_mcmc(mortality_X, released_X, released, died, ongoing, 25000, 0.2)
   burned_samples <- samples[burnin:length(samples)]
-  thinned_samples <- (burned_samples[seq(from = 1, to = length(burned_samples), by = thinning)])
-  return(thinned_samples)
+  thinned_samples <- (burned_samples[seq(from = 0, to = length(burned_samples), by = thinning)])
+  finalized_samples <- do.call(
+    rbind,
+    thinned_samples
+  )
+  return(finalized_samples)
 }
 
-posterior_samples <- run_mcmc(mortality_X, released_X, released, died, ongoing, 25000, 0.2)
+samples <- run_mcmc_interface(mortality_X, released_X, released, died, ongoing, 25000, 0.2, burnin=15000, thinning=1)
 
-burnin <- 15000
+# Initial results show some poor mixing for some factors.
+# diseases and age do alright (acf go down) (indexes 2, indexes 5)
+# for configuration 15000 burn in, 25000 samples, thinning = 1
+acf(samples[, 2])
 
-posterior_samples_burned_in <- posterior_samples[-(1:burnin)]
+plot(samples[, 2])
 
-posterior_samples_burned_in <- do.call(
-  rbind,
-  posterior_samples_burned_in
-)
+
+# Mean posterior
 
 mean_posterior <- colMeans(posterior_samples_burned_in)
 
