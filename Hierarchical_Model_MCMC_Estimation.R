@@ -88,11 +88,39 @@ sample <- function(beta, proposal_sd) {
 }
 
 # Method 1: Difference in Log probabilities.
-acceptance_probability <- function(current_value, proposed_value, mortality_X, released_X, released, died, ongoing) {
+acceptance_probability_log_prob_diff <- function(current_value, proposed_value, mortality_X, released_X, released, died, ongoing) {
   proposal_log_post <- log_posterior(proposed_value, mortality_X, released_X, released, died, ongoing)
   current_log_post <- log_posterior(current_value, mortality_X, released_X, released, died, ongoing)
   log_alpha <- proposal_log_post - current_log_post
   return(log_alpha)
+}
+
+# Method 2: Metropolis Hastings
+acceptance_probability_metropolis_hastings <- function(current_value, proposed_value, mortality_X, released_X, released, died, ongoing, proposal_sd) {
+  # alpha = (pi(y | proposal) pi(proposal) q(current | proposal)) / (pi(y | current) pi(current) q(proposal | current))
+  # log(alpha) = log((pi(y | proposal) pi(proposal) q(current | proposal)) / (pi(y | current) pi(current) q(proposal | current)))
+  # log(alpha) = log(pi(y | proposal)) + log(prior) + log(q(current | proposal)) - (log((pi(y | current)) + log(prior)) - log(q(proposal | current))
+  
+  proposal_log_post <- log_posterior(proposed_value, mortality_X, released_X, released, died, ongoing)
+  current_log_post  <- log_posterior(current_value, mortality_X, released_X, released, died, ongoing)
+  
+  log_q_curr_given_prop <- sum(dnorm(current_value, mean = proposed_value, sd = proposal_sd, log = TRUE))
+  log_q_prop_given_curr <- sum(dnorm(proposed_value, mean = current_value, sd = proposal_sd, log = TRUE))
+  
+  log_alpha <- (proposal_log_post - current_log_post) + (log_q_curr_given_prop - log_q_prop_given_curr)
+  return(log_alpha)
+}
+
+
+
+acceptance_probability <- function(type, current_value, proposed_value, mortality_X, released_X, released, died, ongoing, proposal_sd) {
+  acc_prob <- 0
+  if (type == "log_probability_diff") {
+    acc_prob <- acceptance_probability_log_prob_diff(current_value, proposed_value, mortality_X, released_X, released, died, ongoing)
+  } else if (type == "metropolis_hastings") {
+    acc_prob <- acceptance_probability_metropolis_hastings(current_value, proposed_value, mortality_X, released_X, released, died, ongoing, proposal_sd)
+  }
+  return(acc_prob)
 }
 
 # 4) MCMC Estimation
@@ -104,7 +132,7 @@ run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, p
   
   for (i in 2:n_iter) {
     proposed_beta <- sample(current_beta, proposal_sd)
-    alpha <- acceptance_probability(current_beta, proposed_beta, mortality_X, released_X, released, died, ongoing)
+    alpha <- acceptance_probability("metropolis_hastings", current_beta, proposed_beta, mortality_X, released_X, released, died, ongoing, proposal_sd)
     current_beta <- if (log(runif(1)) < alpha) proposed_beta else current_beta
     samples[[i]] <- current_beta
   }
@@ -141,7 +169,7 @@ samples <- run_mcmc_interface(mortality_X, released_X, released, died, ongoing, 
 # Still 90% accuracy released, 91% accuracy survived.
 #
 acf(samples[, 5])
-plot(samples[, 5])
+plot(samples[, 2])
 
 
 
@@ -149,7 +177,7 @@ plot(samples[, 5])
 
 # Mean posterior
 
-mean_posterior <- colMeans(posterior_samples_burned_in)
+mean_posterior <- colMeans(samples)
 
 
 # Posterior Estimates
