@@ -112,7 +112,7 @@ run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, p
 }
 
 run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, burnin=15000, thinning=1) {
-  samples <- run_mcmc(mortality_X, released_X, released, died, ongoing, 25000, 0.2)
+  samples <- run_mcmc(mortality_X, released_X, released, died, ongoing, n_iter, 0.2)
   burned_samples <- samples[burnin:length(samples)]
   thinned_samples <- (burned_samples[seq(from = 0, to = length(burned_samples), by = thinning)])
   finalized_samples <- do.call(
@@ -122,14 +122,29 @@ run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing,
   return(finalized_samples)
 }
 
-samples <- run_mcmc_interface(mortality_X, released_X, released, died, ongoing, 25000, 0.2, burnin=15000, thinning=1)
+
+
+samples <- run_mcmc_interface(mortality_X, released_X, released, died, ongoing, 55000, 0.2, burnin=35000, thinning=1)
 
 # Initial results show some poor mixing for some factors.
-# diseases and age do alright (acf go down) (indexes 2, indexes 5)
+# diseases and age do alright (acf go down) (indexes 2 and 4)
 # for configuration 15000 burn in, 25000 samples, thinning = 1
 # 90% accuracy released, 91% accuracy survived.
-acf(samples[, 2])
-plot(samples[, 2])
+#
+# diseases, age, and hospital (indexes 2 and 4 and 5)
+# do alright (acf go down, good caterpillar) for thinning of 2.
+# 90% accuracy released, 91% accuracy survived.
+#
+# Increasing samples and burnin also works.
+# acf goes down in all.
+# n_iter 55000, burn in 35000 has good acf decline for all.
+# Still 90% accuracy released, 91% accuracy survived.
+#
+acf(samples[, 5])
+plot(samples[, 5])
+
+
+
 
 
 # Mean posterior
