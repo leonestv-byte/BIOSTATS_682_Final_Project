@@ -127,8 +127,8 @@ samples <- run_mcmc_interface(mortality_X, released_X, released, died, ongoing, 
 # Initial results show some poor mixing for some factors.
 # diseases and age do alright (acf go down) (indexes 2, indexes 5)
 # for configuration 15000 burn in, 25000 samples, thinning = 1
+# 90% accuracy released, 91% accuracy survived.
 acf(samples[, 2])
-
 plot(samples[, 2])
 
 
