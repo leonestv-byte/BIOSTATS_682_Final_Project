@@ -1,5 +1,6 @@
 library(readr)
 library(R2jags)
+library(MASS)
 
 data <- read_csv("ext_2025.csv")
 
@@ -41,7 +42,6 @@ released_X <- cbind(1, z1)
 
 # 2) Define Log Likelihood, Log Prior, and Log Posterior
 
-#TODO: Implement Metropolis Hastings, Adaptive Metropolis Hastings, version.
 log_likelihood <- function(beta, mortality_X, released_X, released, died, ongoing) {
   mortality_intercept <- beta[1]
   K <- ncol(mortality_X)
@@ -97,6 +97,7 @@ acceptance_probability_log_prob_diff <- function(current_value, proposed_value, 
 
 # Method 2: Metropolis Hastings
 acceptance_probability_metropolis_hastings <- function(current_value, proposed_value, mortality_X, released_X, released, died, ongoing, proposal_sd) {
+  
   # alpha = (pi(y | proposal) pi(proposal) q(current | proposal)) / (pi(y | current) pi(current) q(proposal | current))
   # log(alpha) = log((pi(y | proposal) pi(proposal) q(current | proposal)) / (pi(y | current) pi(current) q(proposal | current)))
   # log(alpha) = log(pi(y | proposal)) + log(prior) + log(q(current | proposal)) - (log((pi(y | current)) + log(prior)) - log(q(proposal | current))
@@ -109,6 +110,41 @@ acceptance_probability_metropolis_hastings <- function(current_value, proposed_v
   
   log_alpha <- (proposal_log_post - current_log_post) + (log_q_current_given_proposal - log_q_proposal_given_current)
   return(log_alpha)
+}
+
+# Method 3: Adaptive Metropolis Hastings
+adaptive_proposal <- function(current_value, lambda, Sigma) {
+  proposal <- mvrnorm(n = 1, mu = current_value, Sigma = lambda * Sigma)
+  return(as.vector(proposal))
+}
+
+adaptive_metropolis_hastings <- function(mortality_X, released_X, released, died, ongoing, n_iter) {
+  m <- ncol(mortality_X) + ncol(released_X)
+  current_value <- rep(0, m)
+
+  initial_val <- current_value
+  lambda <- 4 / m
+  eta <- current_value
+  Sigma <- diag(m)
+  samples <- matrix(NA, nrow = n_iter, ncol = m)
+  samples[1, ] <- current_value
+
+  for (i in 2:n_iter) {
+    rate <- (i + 1)^(-0.6)
+    proposal <- adaptive_proposal(current_value, lambda, Sigma)
+    alpha <- acceptance_probability_log_prob_diff(current_value, proposal, mortality_X, released_X, released, died, ongoing)
+    new_value <- if (log(runif(1)) < min(0, alpha)) proposal else current_value
+    accepted <- log(runif(1)) < min(0, alpha)
+    log_lambda <- log(lambda) + rate * (as.numeric(accepted) - 0.2)
+    lambda <- exp(log_lambda)
+    difference <- new_value - eta
+    eta <- eta + (rate * difference)
+    Sigma <- Sigma + rate * (tcrossprod(difference) - Sigma)
+    Sigma <- (Sigma + t(Sigma)) / 2
+    current_value <- new_value
+    samples[i, ] <- current_value
+  }
+  return(samples)
 }
 
 
@@ -139,8 +175,17 @@ run_mcmc <- function(mortality_X, released_X, released, died, ongoing, n_iter, p
   return(samples)
 }
 
-run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, burnin=15000, thinning=1) {
-  samples <- run_mcmc(mortality_X, released_X, released, died, ongoing, n_iter, 0.2)
+
+
+run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing, n_iter, proposal_sd, burnin=15000, thinning=1, adaptive=FALSE) {
+  samples <- NA
+  if(adaptive) {
+    samples <- adaptive_metropolis_hastings(mortality_X, released_X, released, died, ongoing, n_iter)
+    return(samples)
+  } else {
+    samples <- run_mcmc(mortality_X, released_X, released, died, ongoing, n_iter, 0.2)
+  }
+  print(nrow(samples))
   burned_samples <- samples[burnin:length(samples)]
   thinned_samples <- (burned_samples[seq(from = 0, to = length(burned_samples), by = thinning)])
   finalized_samples <- do.call(
@@ -152,7 +197,7 @@ run_mcmc_interface <- function(mortality_X, released_X, released, died, ongoing,
 
 
 
-samples <- run_mcmc_interface(mortality_X, released_X, released, died, ongoing, 55000, 0.2, burnin=35000, thinning=1)
+samples <- run_mcmc_interface(mortality_X, released_X, released, died, ongoing, 15000, 0.2, burnin=25000, thinning=1, adaptive = TRUE)
 
 # Initial results show some poor mixing for some factors.
 # diseases and age do alright (acf go down) (indexes 2 and 4)
