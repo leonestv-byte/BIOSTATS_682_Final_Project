@@ -104,10 +104,10 @@ acceptance_probability_metropolis_hastings <- function(current_value, proposed_v
   proposal_log_post <- log_posterior(proposed_value, mortality_X, released_X, released, died, ongoing)
   current_log_post  <- log_posterior(current_value, mortality_X, released_X, released, died, ongoing)
   
-  log_q_curr_given_prop <- sum(dnorm(current_value, mean = proposed_value, sd = proposal_sd, log = TRUE))
-  log_q_prop_given_curr <- sum(dnorm(proposed_value, mean = current_value, sd = proposal_sd, log = TRUE))
+  log_q_current_given_proposal <- sum(dnorm(current_value, mean = proposed_value, sd = proposal_sd, log = TRUE))
+  log_q_proposal_given_current <- sum(dnorm(proposed_value, mean = current_value, sd = proposal_sd, log = TRUE))
   
-  log_alpha <- (proposal_log_post - current_log_post) + (log_q_curr_given_prop - log_q_prop_given_curr)
+  log_alpha <- (proposal_log_post - current_log_post) + (log_q_current_given_proposal - log_q_proposal_given_current)
   return(log_alpha)
 }
 
