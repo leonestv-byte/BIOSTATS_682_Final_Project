@@ -122,7 +122,6 @@ adaptive_metropolis_hastings <- function(mortality_X, released_X, released, died
   m <- ncol(mortality_X) + ncol(released_X)
   current_value <- rep(0, m)
 
-  initial_val <- current_value
   lambda <- 4 / m
   eta <- current_value
   Sigma <- diag(m)
@@ -133,8 +132,8 @@ adaptive_metropolis_hastings <- function(mortality_X, released_X, released, died
     rate <- (i + 1)^(-0.6)
     proposal <- adaptive_proposal(current_value, lambda, Sigma)
     alpha <- acceptance_probability_log_prob_diff(current_value, proposal, mortality_X, released_X, released, died, ongoing)
-    new_value <- if (log(runif(1)) < min(0, alpha)) proposal else current_value
     accepted <- log(runif(1)) < min(0, alpha)
+    new_value <- if (log(runif(1)) < min(0, alpha)) proposal else current_value
     log_lambda <- log(lambda) + rate * (as.numeric(accepted) - 0.2)
     lambda <- exp(log_lambda)
     difference <- new_value - eta
